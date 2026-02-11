@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Clicker Roblox Profissional 🍀</title>
+<style>
+body { font-family: Arial, sans-serif; text-align: center; background: #eef2f3; padding: 20px; }
+h1,h2 { color: #333; }
+#score { font-size: 48px; color: #ff6600; margin: 20px 0; }
+#renascimentosDisplay { font-size: 20px; color: #333; margin: 10px 0; }
+#eventAnnouncement { font-size: 20px; color: #1E90FF; margin: 10px 0; font-weight:bold; }
+
+button {
+  padding: 15px 30px; font-size: 18px; border: none; border-radius: 12px; cursor: pointer; margin: 5px;
+  transition: transform 0.1s, background-color 0.2s;
+}
+button:active { transform: scale(0.9); background-color: #ffa500; }
+
+.screen { display: none; }
+.screen.active { display: block; }
+
+.pet { display: inline-block; border: 2px solid #ccc; border-radius: 10px; margin: 10px; padding: 10px; width: 150px; background-color: white; text-align: center; transition: transform 0.3s; }
+.pet:hover { transform: scale(1.1) rotate(5deg); }
+.pet img { width: 100px; height: 100px; object-fit: cover; margin-bottom: 10px; border-radius: 10px; }
+
+.shop-button { padding: 8px 20px; font-size: 14px; background-color: #32cd32; color: white; border: none; border-radius: 8px; cursor: pointer; transition: transform 0.1s, background-color 0.2s; }
+.shop-button:active { transform: scale(0.9); background-color: #28a428; }
+.shop-button:disabled { background-color: #a0d6a0; cursor: not-allowed; }
+
+#eventsContainer { margin-top: 20px; }
+#eventsContainer div { border: 1px solid #aaa; padding: 10px; margin: 5px; background: #fff; border-radius: 8px; }
+
+#donateContainer { margin-top: 10px; }
+#donateContainer div { display: inline-block; margin: 5px; padding: 5px; border: 1px solid #aaa; border-radius: 8px; background: #fff; }
+
+#tacosEffect {
+  position: fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  overflow:hidden;
+}
+.taco {
+  position: absolute;
+  font-size: 30px;
+  animation: fall 4s linear forwards;
+}
+@keyframes fall {
+  0% { transform: translateY(-50px) rotate(0deg); opacity:1; }
+  100% { transform: translateY(100vh) rotate(360deg); opacity:0; }
+}
+</style>
+</head>
+<body>
+
+<h1>Clicker Roblox Profissional 🍀</h1>
+<div id="eventAnnouncement"></div>
+<div id="score">0</div>
+<div id="renascimentosDisplay">Renascimentos: 1 | Multiplicador Total: x1 | ClickPower: 1</div>
+<div>
+  <button id="clickButton">Clique Aqui! 👆</button>
+  <button id="openShop">Ir para Loja 🛒</button>
+  <button id="openEvents">Eventos (ADM) 🎉</button>
+  <button id="renascimento">Renascimento 🔥</button>
+</div>
+
+<div id="tacosEffect"></div>
+
+<!-- Tela do Jogo -->
+<div id="gameScreen" class="screen active">
+  <h2>Jogo</h2>
+</div>
+
+<!-- Tela da Loja -->
+<div id="shopScreen" class="screen">
+  <h2>Loja de Pets 🐾</h2>
+  <div id="petsContainer"></div>
+  <button id="backGameShop">Voltar ao Jogo 🔙</button>
+</div>
+
+<!-- Tela de Eventos -->
+<div id="eventsScreen" class="screen">
+  <h2>Eventos de ADM 🎊</h2>
+  <input type="text" id="eventName" placeholder="Nome do Evento">
+  <input type="number" id="eventMultiplier" placeholder="Multiplicador">
+  <input type="number" id="eventDuration" placeholder="Duração (segundos)">
+  <button id="addEvent">Criar Evento</button>
+  <button id="addTacoEvent">Evento Tacos 🌮</button>
+  <button id="openDonate">Doar Pets ❤️</button>
+
+  <h3>Eventos Ativos:</h3>
+  <div id="eventsContainer"></div>
+
+  <h3>Anúncio Manual:</h3>
+  <input type="text" id="manualAnnouncement" placeholder="Escreva algo...">
+  <button id="sendAnnouncement">Anunciar</button>
+
+  <div id="donateContainer"></div>
+
+  <button id="backGameEvents">Voltar ao Jogo 🔙</button>
+</div>
+
+<!-- Música -->
+<audio id="eventMusic" src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"></audio>
+<audio id="tacoMusic" src="https://www.myinstants.com/media/sounds/its-raining-tacos.mp3"></audio>
+
+<script>
+// -------- Variáveis --------
+let baseScore = 0;
+let clickPower = 1;
+let eventMultiplier = 1;
+let renascimentos = 1;
+let renascimentoMultiplier = 1.5;
+const maxRenascimentos = 25;
+
+let pets = [];
+for(let i=1;i<=50;i++){
+  pets.push({
+    name: "Pet "+i,
+    power: i*2,
+    price: 50*i,
+    img: `https://picsum.photos/100/100?random=${i}`,
+    owned: 0,
+    unlockAt: Math.ceil(i/2) // 2 pets desbloqueiam por renascimento
+  });
+}
+
+let activeEvents = [];
+
+const scoreDisplay = document.getElementById('score');
+const renascimentosDisplay = document.getElementById('renascimentosDisplay');
+const eventAnnouncement = document.getElementById('eventAnnouncement');
+const clickButton = document.getElementById('clickButton');
+const petsContainer = document.getElementById('petsContainer');
+const eventsContainer = document.getElementById('eventsContainer');
+const donateContainer = document.getElementById('donateContainer');
+const tacoEffect = document.getElementById('tacosEffect');
+const eventMusic = document.getElementById('eventMusic');
+const tacoMusic = document.getElementById('tacoMusic');
+
+const gameScreen = document.getElementById('gameScreen');
+const shopScreen = document.getElementById('shopScreen');
+const eventsScreen = document.getElementById('eventsScreen');
+
+// -------- Navegação --------
+document.getElementById('openShop').addEventListener('click', () => { showScreen(shopScreen); renderPets(); });
+document.getElementById('backGameShop').addEventListener('click', () => { showScreen(gameScreen); });
+document.getElementById('openEvents').addEventListener('click', () => { showScreen(eventsScreen); });
+document.getElementById('backGameEvents').addEventListener('click', () => { showScreen(gameScreen); });
+
+// -------- Funções --------
+function showScreen(screen){
+  [gameScreen, shopScreen, eventsScreen].forEach(s => s.classList.remove('active'));
+  screen.classList.add('active');
+}
+
+// -------- Formatação de números --------
+function formatBigNumber(num) {
+    if(num < 1000) return num.toString();
+    const suffixes = ["K","M","B","T","Qa","Qi","Sx","Sp","Oc","No","Dc","Ud","Dd","Td","Qad","Qid"];
+    let exp = Math.floor(Math.log10(num) / 3);
+    let scaled = num / Math.pow(1000, exp);
+    if(exp-1 >= suffixes.length) return scaled.toFixed(2) + "e" + (exp*3);
+    return scaled.toFixed(2) + suffixes[exp-1];
+}
+
+function getTotalMultiplier(){ return eventMultiplier * Math.pow(renascimentoMultiplier, renascimentos-1); }
+
+function updateScore(){
+  let petsBonus = pets.reduce((sum, pet) => sum + pet.owned*pet.power,0);
+  let totalScore = (baseScore + petsBonus) * getTotalMultiplier();
+  scoreDisplay.textContent = formatBigNumber(totalScore);
+  renascimentosDisplay.textContent = `Renascimentos: ${renascimentos} | Multiplicador Total: x${getTotalMultiplier().toFixed(2)} | ClickPower: ${clickPower}`;
+  updateShopButtons();
+  renderDonatePets();
+}
+
+// -------- Clique --------
+clickButton.addEventListener('click', function(){
+  baseScore += clickPower;
+  updateScore();
+});
+
+// -------- Loja --------
+function renderPets(){
+  petsContainer.innerHTML='';
+  pets.forEach((pet,index)=>{
+    if(renascimentos >= pet.unlockAt){
+      const petDiv = document.createElement('div');
+      petDiv.classList.add('pet');
+      petDiv.innerHTML=`
+        <img src="${pet.img}" alt="${pet.name}">
+        <h3>${pet.name} 🐾</h3>
+        <p>Poder: ${pet.power} por clique</p>
+        <p>Preço: ${formatBigNumber(pet.price)}</p>
+        <p>Qtd: ${pet.owned}</p>
+        <button class="shop-button" id="buy${index}">Comprar</button>
+      `;
+      petsContainer.appendChild(petDiv);
+
+      const btn = document.getElementById(`buy${index}`);
+      btn.addEventListener('click', function(){
+        if(baseScore >= pet.price){
+          baseScore -= pet.price;
+          pet.owned += 1;
+          pet.price = Math.floor(pet.price*1.5);
+          renderPets();
+          updateScore();
+        }
+      });
+    }
+  });
+}
+
+function updateShopButtons(){
+  pets.forEach((pet,index)=>{
+    const btn=document.getElementById(`buy${index}`);
+    if(btn) btn.disabled = baseScore < pet.price;
+  });
+}
+
+// -------- Eventos --------
+document.getElementById('addEvent').addEventListener('click', function(){
+  const name = document.getElementById('eventName').value;
+  const multiplier = parseFloat(document.getElementById('eventMultiplier').value);
+  const duration = parseInt(document.getElementById('eventDuration').value);
+  if(!name || !multiplier || !duration) return alert("Preencha todos os campos");
+
+  const event = {name, multiplier, duration, music:eventMusic};
+  activeEvents.push(event);
+  renderEvents();
+  startEvent(event);
+  announceEvent(`MKzinXs ✅ ativou o evento: ${name}`);
+});
+
+document.getElementById('addTacoEvent').addEventListener('click', function(){
+  const event = {name:"🌮 Tacos", multiplier:2, duration:20, music:tacoMusic};
+  activeEvents.push(event);
+  renderEvents();
+  startEvent(event);
+  announceEvent("MKzinXs ✅ ativou o evento: 🌮 Tacos");
+  spawnTacos(20);
+});
+
+// -------- Anúncio Manual --------
+document.getElementById('sendAnnouncement').addEventListener('click', function(){
+  const msg = document.getElementById('manualAnnouncement').value;
+  if(!msg) return;
+  announceEvent(`MkxinXs ✅: ${msg}`);
+});
+
+// -------- Doar Pets --------
+document.getElementById('openDonate').addEventListener('click', renderDonatePets);
+
+function renderDonatePets(){
+  donateContainer.innerHTML='';
+  pets.forEach((pet,index)=>{
+    if(pet.owned>0){
+      const div = document.createElement('div');
+      div.innerHTML = `
+        <img src="${pet.img}" width="50"><br>
+        ${pet.name} x${pet.owned} 
+        <button class="shop-button" id="donate${index}">Doar</button>`;
+      donateContainer.appendChild(div);
+
+      document.getElementById(`donate${index}`).addEventListener('click', function(){
+        baseScore += Math.floor(pet.price/2);
+        pet.owned = 0;
+        updateScore();
+        renderPets();
+        renderDonatePets();
+      });
+    }
+  });
+}
+
+// -------- Renascimento --------
+document.getElementById('renascimento').addEventListener('click', function(){
+  if(renascimentos >= maxRenascimentos){
+    alert("🚫 Não é possível renascer mais, você desbloqueou todos os pets!");
+    return;
+  }
+
+  let petsBonus = pets.reduce((sum,p)=>sum+p.owned*p.power,0);
+  let totalScore = (baseScore + petsBonus) * getTotalMultiplier();
+  if(totalScore >= 10000){
+    baseScore = 0;
+    pets.forEach(p => { p.owned=0; p.price = Math.floor(p.price/1.5); });
+    renascimentos++;
+    clickPower = 1 + (renascimentos-1)*2;
+    updateScore();
+    renderPets();
+    alert(`🔥 Renascimento feito! Multiplicador permanente aumentado. Novos pets desbloqueados!`);
+  } else alert("Precisa de 10.000 para renascer!");
+});
+
+// -------- Renderizar Eventos --------
+function renderEvents(){
+  eventsContainer.innerHTML='';
+  activeEvents.forEach((ev,index)=>{
+    const div = document.createElement('div');
+    div.innerHTML = `${ev.name} - x${ev.multiplier} - ${ev.duration}s restantes
+    <button class="shop-button" id="cancel${index}">Cancelar</button>`;
+    eventsContainer.appendChild(div);
+
+    document.getElementById(`cancel${index}`).addEventListener('click', function(){
+      if(ev.music){ ev.music.pause(); ev.music.currentTime=0; }
+      activeEvents.splice(index,1);
+      recalcEventMultiplier();
+      renderEvents();
+      updateScore();
+    });
+  });
+}
+
+function recalcEventMultiplier(){
+  if(activeEvents.length>0) eventMultiplier = activeEvents[activeEvents.length-1].multiplier;
+  else eventMultiplier = 1;
+}
+
+// -------- Anúncio Evento --------
+function announceEvent(text){
+  eventAnnouncement.textContent = text;
+  setTimeout(()=>{ eventAnnouncement.textContent=''; },5000);
+}
+
+// -------- Iniciar Evento --------
+function startEvent(ev){
+  recalcEventMultiplier();
+  if(ev.music) ev.music.play();
+
+  const interval = setInterval(()=>{
+    ev.duration--;
+    renderEvents();
+    if(ev.duration<=0){
+      clearInterval(interval);
+      if(ev.music){ ev.music.pause(); ev.music.currentTime=0; }
+      activeEvents = activeEvents.filter(e=>e!==ev);
+      recalcEventMultiplier();
+      renderEvents();
+      updateScore();
+    }
+  },1000);
+}
+
+// -------- Auto-click pets --------
+setInterval(()=>{
+  let petsBonus = pets.reduce((sum, pet) => sum + pet.owned*pet.power,0);
+  baseScore += petsBonus;
+  updateScore();
+},1000);
+
+// -------- Tacos visuais --------
+function spawnTacos(amount){
+  for(let i=0;i<amount;i++){
+    const taco = document.createElement('div');
+    taco.className='taco';
+    taco.textContent='🌮';
+    taco.style.left=Math.random()*window.innerWidth+'px';
+    taco.style.animationDuration=(2+Math.random()*3)+'s';
+    tacoEffect.appendChild(taco);
+    setTimeout(()=>{ taco.remove(); },4000);
+  }
+}
+
+updateScore();
+</script>
+</body>
+</html>
